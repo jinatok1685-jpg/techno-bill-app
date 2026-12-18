@@ -1,9 +1,12 @@
-name: 관리비 앱 깨우기
+name: 관리비 앱 깨우기 (매달 18~20일)
 
 on:
   schedule:
-    - cron: "17 */4 * * *"
+    - cron: "17 */4 17-20 * *"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   wake:
@@ -11,10 +14,11 @@ jobs:
     steps:
       - id: period
         run: |
-          if [ "$(TZ=Asia/Seoul date +%Y%m%d)" -le 20261221 ]; then
+          d=$(TZ=Asia/Seoul date +%-d)
+          if [ "$d" -ge 18 ] && [ "$d" -le 20 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "go=yes" >> "$GITHUB_OUTPUT"
           else
-            echo "기간 끝 (12/21까지)"
+            echo "오늘은 깨우는 날이 아님 (매달 18~20일)"
             echo "go=no" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.period.outputs.go == 'yes'
@@ -39,3 +43,15 @@ jobs:
                   print("깨어 있습니다")
                   pg.wait_for_timeout(20000)
               b.close()
+      - if: steps.period.outputs.go == 'yes'
+        uses: actions/checkout@v4
+      - if: steps.period.outputs.go == 'yes'
+        run: |
+          TZ=Asia/Seoul date +%Y-%m > last_wake.txt
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add last_wake.txt
+            git commit -m "매달 깨우기 기록 $(cat last_wake.txt)"
+            git push
+          fi
