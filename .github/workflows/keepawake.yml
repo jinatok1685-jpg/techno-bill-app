@@ -1,0 +1,41 @@
+name: 관리비 앱 깨우기
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - id: period
+        run: |
+          if [ "$(TZ=Asia/Seoul date +%Y%m%d)" -le 20261221 ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "기간 끝 (12/21까지)"
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.period.outputs.go == 'yes'
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - if: steps.period.outputs.go == 'yes'
+        shell: python
+        run: |
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b = p.chromium.launch()
+              pg = b.new_page()
+              pg.goto("https://techno-bill.streamlit.app/", timeout=120000)
+              pg.wait_for_timeout(15000)
+              btn = pg.get_by_role("button", name="Yes, get this app back up!")
+              if btn.count() > 0:
+                  btn.first.click()
+                  print("잠들어 있어서 깨웠습니다")
+                  pg.wait_for_timeout(90000)
+              else:
+                  print("깨어 있습니다")
+                  pg.wait_for_timeout(20000)
+              b.close()
